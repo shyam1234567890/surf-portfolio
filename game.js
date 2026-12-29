@@ -188,7 +188,7 @@ const Game = (() => {
   function splash(mid) { calm ? mid() : wipe ? 0 : wipe = { t: 0, mid }; }
   function sail(s, dir = 1) { splash(() => { focus = null; mode = 'surf'; P.dir = dir; P.stop = false; P.x = s.x; P.y = s.y - 40; P.v = 60; P.a = P.tilt = P.z = 0; P.safe = 1.5; trail = []; K.on = false; cam.x = P.x * .86; look = anchor(); cam.y = P.y - H * look; open(s); }); }
   function start() { mode = 'surf'; P.a = 0; P.safe = 1; }
-  function again() { splash(() => { focus = null; mode = 'surf'; Object.assign(P, { x: 0, y: 0, z: 0, a: 0, v: 0, hp: 3, en: 2, safe: 2, crash: 0, dir: 1, stop: false, turn: 0 }); docked = null; visited.clear(); K.done = K.on = false; build(); ents.forEach(e => { if (e.pick == 'star' && found.has(e.name)) e.gone = true; }); trail = []; cam.x = 0; cam.y = -H * .4; emit('hud'); }); }
+  function again(fresh) { splash(() => { if (fresh) { found.clear(); P.best = P.tricks = 0; } keys.left = keys.right = keys.up = keys.down = false; focus = null; mode = 'surf'; Object.assign(P, { x: 0, y: 0, z: 0, a: 0, v: 0, hp: 3, en: 2, safe: 2, crash: 0, dir: 1, stop: false, turn: 0 }); docked = null; visited.clear(); K.done = K.on = false; build(); ents.forEach(e => { if (e.pick == 'star' && found.has(e.name)) e.gone = true; }); trail = []; cam.x = 0; cam.y = -H * .4; emit('hud'); }); }
   const next = () => P.dir < 0 ? STOPS.findLast(s => s.y < P.y - 40) : STOPS.find(s => !visited.has(s.id) && s.y > P.y - 30);
 
   /* ---------- drawing ---------- */

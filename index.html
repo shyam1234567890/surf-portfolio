@@ -4,20 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Shyamu Korwa, multidisciplinary designer</title>
-<meta name="claude:search" content="A designer's portfolio built as a pixel-art surfing game. Steer a surfer and a dog down a turquoise sea past rocks, ramps and a kraken, and stop at floating landmarks to open case studies, work history, skills and contact details. Also readable as a plain page. In the style of the browser surf game in Edge.">
+<meta name="claude:search" content="A designer's portfolio built as a pixel-art surfing game. Steer a surfer and a dog down a turquoise sea past rocks, ramps and a kraken, and stop at floating landmarks to open case studies, work history, skills and contact details. In the style of the browser surf game in Edge.">
 <meta name="description" content="Surf through the portfolio of Shyamu Korwa, a multidisciplinary designer working across UI/UX, visual and textile design.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+15&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body class="is-start">
-<canvas id="sea" aria-label="Surfing game. Every stop is also available from the chart and as a plain page."></canvas>
+<canvas id="sea" aria-label="Surfing game. Every stop is also available from the chart."></canvas>
 
 <header id="hud">
   <div class="meters"><span id="hp" role="img"></span><strong id="dist">0 m</strong><span id="en" role="img"></span></div>
   <nav aria-label="Portfolio">
     <button id="b-chart" type="button">Chart <span id="seen"></span></button>
-    <button id="b-page" type="button">Read as a page</button>
+    <a id="b-site" href="https://www.shyamukorwa.in/" aria-label="Back to shyamukorwa.in"><span class="wide">Back to&nbsp;</span>shyamukorwa.in</a>
     <button id="b-sound" type="button" aria-pressed="false">Sound off</button>
   </nav>
 </header>
@@ -27,10 +27,10 @@
   <div class="intro">
     <h2>Multidisciplinary designer</h2>
     <p>With a background in materials and research, I create engaging visuals and memorable digital experiences.</p>
-    <div class="go"><button class="btn" id="b-go" type="button">Start surfing</button><button class="btn plain" id="b-page2" type="button">Read as a page</button></div>
+    <div class="go"><button class="btn" id="b-go" type="button">Start surfing</button><a class="btn plain" href="https://www.shyamukorwa.in/" aria-label="Back to shyamukorwa.in"><span class="wide">Back to&nbsp;</span>shyamukorwa.in</a></div>
   </div>
   <fieldset id="boards"><legend>Pick your board</legend><div></div></fieldset>
-  <p class="how"><span class="fine"><kbd>←</kbd> <kbd>→</kbd> steer <kbd>↑</kbd> stop, hold to ride back <kbd>Space</kbd> boost</span><span class="touch">Hold either side of the surfer to steer, and tap Turn to ride back. Surf into a ring to open a project.</span></p>
+  <p class="how"><span class="fine"><kbd>←</kbd> <kbd>→</kbd> steer <kbd>↑</kbd> stop, hold to ride back <kbd>Space</kbd> boost <kbd>R</kbd> restart</span><span class="touch">Hold either side of the surfer to steer, and tap Turn to ride back. Surf into a ring to open a project.</span></p>
 </section>
 
 <button id="b-turn" type="button" aria-label="Turn round">Turn</button>
@@ -42,7 +42,6 @@
 <dialog id="chart" aria-labelledby="c-title"><div class="sheet"><div class="c-head"><h2 id="c-title">Chart of the break</h2><button class="btn plain" id="c-close" type="button">Close</button></div>
   <p>Pick a stop and the next wave takes you there.</p><ol id="c-list"></ol></div></dialog>
 
-<main id="page" hidden></main>
 <noscript><p style="position:relative;padding:24px">This portfolio needs JavaScript. You can write to Shyamu at Korwashyamu@gmail.com.</p></noscript>
 
 <script src="data.js"></script>
