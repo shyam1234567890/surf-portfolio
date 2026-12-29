@@ -11,3 +11,5 @@ python3 -m http.server 4173
 ```
 
 All the text and the order of the stops are in `data.js`. The larger case-study images load from shyamukorwa.in.
+
+After changing a `.js` or `.css` file, change its `?v=` tag in `index.html` too, so returning visitors get the new file instead of a saved old one.
