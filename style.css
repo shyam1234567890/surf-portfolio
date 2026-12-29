@@ -105,3 +105,4 @@ dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14p
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media(max-width:359px){#hud nav{gap:4px}#hud nav :is(button,a){font-size:17px;padding-inline:8px}}
 @media(min-width:821px){.intro h2{white-space:nowrap}}
+#hud nav #b-site{gap:0}

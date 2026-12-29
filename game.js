@@ -8,7 +8,7 @@ const Game = (() => {
   let mode = 'start', focus = null, shake = 0, wipe = null, hint = '';
   const on = {}; const emit = (k, ...a) => on[k] && on[k](...a);
   const P = { x: 0, y: 0, z: 0, vz: 0, a: -30, tilt: 0, v: 0, spin: 0, hp: 3, en: 1, boost: 0, safe: 0, crash: 0, slow: 0, board: 0, best: 0, tricks: 0, dir: 1, stop: false, turn: 0 }; // dir 1 rides down to the beach, -1 rides back up
-  const cam = { x: 0, y: 0 }, keys = {}, ptr = { down: false, x: 0, y: 0, t: 0, moved: 0 };
+  const cam = { x: 0, y: 0 }, keys = {}, ptr = { down: false, x: 0, y: 0, t: 0, on: false, ui: false, hold: false }; // on: the mouse steers; ui: it is over a button; hold: it is on the surfer
   const visited = new Set(), found = new Set(); let docked = null, look = .5, stopT = 0;
   const wrap = a => mod(a + 180, 360) - 180, base = () => P.dir < 0 ? 180 : 0, touch = matchMedia('(pointer: coarse)').matches;
   const K = { on: false, y: 0, x: 0, t: 0, done: false };
@@ -72,6 +72,8 @@ const Game = (() => {
     for (let i = 0; i < W * h / 260; i++) { const x = (i * 71) % W, y = (i * 37 + (i >> 2) * 5) % h; s.rect('#c9f7fd', x, y, 3 + i % 4, 1, 1); }
     nameArt = s.c;
   }
+  // with a mouse the camera drifts less sideways, so the surfer can really reach the pointer anywhere on screen
+  const track = () => touch ? .86 : Math.max(.15, Math.min(.86, 1 - (W / 2 - 34) / 238));
   const anchor = () => mode == 'start' ? (W < 330 ? .47 : .5) : P.dir < 0 ? .64 : .4; // leave more water ahead than behind
 
   /* ---------- light: a whole day passes between the first stop and the beach ---------- */
@@ -105,7 +107,7 @@ const Game = (() => {
     if (live) ride(dt);
     if (focus) { const q = 1 - Math.exp(-dt * 6); P.x += (focus.x - (focus == END ? 52 : 62) - P.x) * q; P.y += ((focus == END ? SHORE - 6 : focus.y + 12) - P.y) * q; P.a += (30 - P.a) * q; trail = trail.filter(t => (t.t += dt) < 1.5); }
     // camera: follow the surfer, or frame the stop beside an open panel
-    look += (anchor() - look) * (1 - Math.exp(-dt * 2.6)); let tx = P.x * .86, ty = P.y - H * look;
+    look += (anchor() - look) * (1 - Math.exp(-dt * 2.6)); let tx = P.x * track(), ty = P.y - H * look;
     if (focus) { const r = cv.getBoundingClientRect(), wideP = r.width > 820; tx = focus.x + (wideP ? (Math.min(600, r.width * .55) / S) / 2 : 0); ty = focus.y - 40 - H * (wideP ? .5 : .17); }
     const q = 1 - Math.exp(-dt * (focus ? 5 : 9)); cam.x += (tx - cam.x) * q; cam.y += (ty - cam.y) * (focus || mode == 'start' ? q : 1 - Math.exp(-dt * 14));
   }
@@ -117,11 +119,22 @@ const Game = (() => {
     if (ptr.down && time - ptr.t > .09) { const dx = ptr.x / S - (P.x - cam.x + W / 2); want = Math.max(-68, Math.min(68, dx * 1.25)); P.stop = false;
       // holding well above or below the surfer points them that way
       const dy = ptr.y / S - (P.y - cam.y - 14); if (!air && time - ptr.t > .2 && Math.abs(dy) > 44 && Math.abs(dx) < Math.abs(dy) * .6 && Math.sign(dy) != P.dir) turn(Math.sign(dy)); }
+    let side = 0;
+    if (ptr.ui && !air) P.stop = true; // wait while the mouse is on a button
+    else if (ptr.on) {
+      const dx = Math.max(-226, Math.min(226, ptr.x / S + cam.x - W / 2)) - P.x, dy = ptr.y / S + cam.y - (P.y - 14), far = Math.hypot(dx, dy);
+      ptr.hold = far < (ptr.hold ? 26 : 15); side = Math.abs(dx) > 40 ? Math.sign(dx) : 0;
+      if (!air) {
+        const behind = dy * P.dir < -14, top = P.y < 60 && dy < 0; P.stop = ptr.hold || (top && Math.abs(dx) < 26);
+        if (!P.stop && behind && !top) turn(Math.sign(dy), Math.abs(dx) > 12 ? Math.sign(dx) : 0);
+        want = Math.max(-80, Math.min(80, Math.atan2(dx, Math.max(0, dy * P.dir)) * 180 / Math.PI));
+      }
+    }
     if (P.stop && !air && time - stopT > .4 && (P.dir > 0 ? keys.up : keys.down)) turn(-P.dir);
     if (P.dir < 0 && P.y < 40) { turn(1); say('Back at the start', P.x, P.y - 52); }
     if (P.x < -238 && want < 25) want = 30; if (P.x > 238 && want > -25) want = -30;
     if (air) {
-      const s = L ? -1 : Rr ? 1 : ptr.down ? Math.sign(want) : 0; P.spin += s * 430 * dt; P.a += s * 430 * dt;
+      const s = L ? -1 : Rr ? 1 : ptr.down ? Math.sign(want) : side; P.spin += s * 430 * dt; P.a += s * 430 * dt;
       P.vz -= 210 * dt; P.z += P.vz * dt;
       if (P.z <= 0) {
         P.z = 0; const turns = Math.round(Math.abs(P.spin) / 180) * 180; spray(P.x, P.y, 14); Sound.splash(); P.a = base();
@@ -157,14 +170,14 @@ const Game = (() => {
           if (e.pick == 'bolt') P.en = Math.min(3, P.en + 1); if (e.pick == 'heart') { P.hp = Math.min(3, P.hp + 1); say('+1 heart', P.x, P.y - 48, '#ff9fb0'); }
           emit('hud');
         }
-      } else if (e.ramp) { if (!air && Math.abs(dx) < 24 && dy > -8 && dy < 12) { P.vz = 128; P.z = 1; P.spin = 0; P.v = Math.max(P.v, 140); Sound.jump(); say(touch ? 'Hold a side to spin' : 'Hold ← or → to spin', P.x, P.y - 56); } }
+      } else if (e.ramp) { if (!air && Math.abs(dx) < 24 && dy > -8 && dy < 12) { P.vz = 128; P.z = 1; P.spin = 0; P.v = Math.max(P.v, 140); Sound.jump(); say(touch ? 'Hold a side to spin' : 'Point to a side to spin', P.x, P.y - 56); } }
       else if (e.swell) { if (!air && P.boost <= 0 && Math.abs(dx) < 50 && Math.abs(dy) < 9) { P.boost = 1.3; P.vz = 58; P.z = 1; P.spin = 0; Sound.jump(); say('Caught the swell', P.x, P.y - 52, '#8ff4ff'); } }
       else if (e.art == 'weed') { if (!air && Math.abs(dx) < 14 && Math.abs(dy) < 8) P.slow = .4; }
       else if (e.r && !e.flat) { const d = dx * dx + dy * dy * 3.4, r = e.r + 5; if (d < r * r && (!e.tent || e.up > .75)) { hurt(e); return; } }
     }
     // the kraken hunts in the long gap after stop 9
     const k0 = STOPS[9].y + 60;
-    if (!K.done && !K.on && P.dir > 0 && P.y > k0 && P.y < k0 + 260) { K.on = true; K.t = 0; K.y = P.y - Math.min(80, H * .3); K.x = P.x; say(touch ? 'Kraken! Hit boost' : 'Kraken! Space to outrun it', P.x, P.y - 64, '#ff9be6'); Sound.growl(); P.en = Math.max(P.en, 1); emit('hud'); }
+    if (!K.done && !K.on && P.dir > 0 && P.y > k0 && P.y < k0 + 260) { K.on = true; K.t = 0; K.y = P.y - Math.min(80, H * .3); K.x = P.x; say(touch ? 'Kraken! Hit boost' : 'Kraken! Click to outrun it', P.x, P.y - 64, '#ff9be6'); Sound.growl(); P.en = Math.max(P.en, 1); emit('hud'); }
     if (K.on) {
       K.t += dt; K.x += (P.x - K.x) * dt * 1.6; K.y += (K.t < 5.5 ? 122 : -60) * dt; K.y = Math.max(K.y, K.t < 5.5 ? P.y - Math.min(80, H * .3) : -1e9);
       if (K.t < 7.5 && P.safe <= 0 && P.z < 9 && P.y - K.y < 24 && Math.abs(P.x - K.x) < 40) { hurt(K); K.t = 9; }
@@ -173,22 +186,23 @@ const Game = (() => {
     if (P.y >= SHORE - 14) { P.y = SHORE - 14; P.v = 0; }
   }
   function boost() { if (mode != 'surf' || focus || P.crash > 0 || P.en < 1 || P.boost > .3) return; P.en--; P.boost = 1.7; P.stop = false; P.slow = 0; spray(P.x, P.y, 16, '#8ff4ff'); Sound.jump(); emit('hud'); }
-  function turn(d) { if (d == P.dir && !P.stop) return; const s = Math.sin(P.a * Math.PI / 180); if (d != P.dir) P.turn = (keys.left ? -1 : keys.right ? 1 : Math.abs(s) > .3 ? Math.sign(s) : P.x > 0 ? -1 : 1) * -d; P.dir = d; P.stop = false; Sound.pick(); emit('hud'); }
+  function turn(d, side) { if (d == P.dir && !P.stop) return; const s = Math.sin(P.a * Math.PI / 180); if (d != P.dir) P.turn = (side ? side : keys.left ? -1 : keys.right ? 1 : Math.abs(s) > .3 ? Math.sign(s) : P.x > 0 ? -1 : 1) * -d; P.dir = d; P.stop = false; Sound.pick(); emit('hud'); }
   // the arrow against your heading stops you first; a second press, or holding it, turns you round
   function arrow(d) { if (P.z > 0 || P.crash > 0) return; if (P.stop || d == P.dir) return turn(d); P.stop = true; stopT = time; }
   const flip = () => { if (mode == 'surf' && !focus && P.z <= 0 && P.crash <= 0) turn(-P.dir); };
+  const letGo = () => ptr.on = ptr.ui = ptr.hold = false; // ride straight on until the mouse next moves
   function open(s) { docked = s; visited.add(s.id); P.v = P.crash = 0; if (P.hp <= 0) P.hp = 3; P.z = 0; P.spin = 0; keys.left = keys.right = keys.up = keys.down = ptr.down = P.stop = false; P.turn = 0; focus = s; Sound.dock(); emit('open', s); }
   function leave() {
-    const s = focus; focus = null; if (!s) return;
+    const s = focus; focus = null; letGo(); if (!s) return;
     if (mode == 'start') mode = 'surf';
-    if (s == END) { P.dir = 1; P.stop = true; say(touch ? 'Tap Turn to ride back up' : 'Press ↑ to ride back up', P.x, P.y); }
+    if (s == END) { P.dir = 1; P.stop = true; say(touch ? 'Tap Turn to ride back up' : 'Point up the sea to ride back', P.x, P.y); }
     P.x = s == END ? s.x - 74 : P.dir < 0 ? s.x - 68 : s.x * .8; P.y = s == END ? SHORE - 14 : P.dir < 0 ? s.y + 8 : s.y + 40; P.a = s == END ? -84 : base(); P.tilt = 0; emit('hud'); P.safe = 2; trail = []; if (K.on) { K.on = false; K.done = true; }
     if (s != END) ents.forEach(e => { if (e.r && !e.stop && !e.land && Math.hypot(e.x - P.x, e.y - P.y) < 55) e.gone = true; });
   }
   function splash(mid) { calm ? mid() : wipe ? 0 : wipe = { t: 0, mid }; }
-  function sail(s, dir = 1) { splash(() => { focus = null; mode = 'surf'; P.dir = dir; P.stop = false; P.x = s.x; P.y = s.y - 40; P.v = 60; P.a = P.tilt = P.z = 0; P.safe = 1.5; trail = []; K.on = false; cam.x = P.x * .86; look = anchor(); cam.y = P.y - H * look; open(s); }); }
-  function start() { mode = 'surf'; P.a = 0; P.safe = 1; }
-  function again(fresh) { splash(() => { if (fresh) { found.clear(); P.best = P.tricks = 0; } keys.left = keys.right = keys.up = keys.down = false; focus = null; mode = 'surf'; Object.assign(P, { x: 0, y: 0, z: 0, a: 0, v: 0, hp: 3, en: 2, safe: 2, crash: 0, dir: 1, stop: false, turn: 0 }); docked = null; visited.clear(); K.done = K.on = false; build(); ents.forEach(e => { if (e.pick == 'star' && found.has(e.name)) e.gone = true; }); trail = []; cam.x = 0; cam.y = -H * .4; emit('hud'); }); }
+  function sail(s, dir = 1) { splash(() => { letGo(); focus = null; mode = 'surf'; P.dir = dir; P.stop = false; P.x = s.x; P.y = s.y - 40; P.v = 60; P.a = P.tilt = P.z = 0; P.safe = 1.5; trail = []; K.on = false; cam.x = P.x * track(); look = anchor(); cam.y = P.y - H * look; open(s); }); }
+  function start() { letGo(); mode = 'surf'; P.a = 0; P.safe = 1; }
+  function again(fresh) { splash(() => { letGo(); if (fresh) { found.clear(); P.best = P.tricks = 0; } keys.left = keys.right = keys.up = keys.down = false; focus = null; mode = 'surf'; Object.assign(P, { x: 0, y: 0, z: 0, a: 0, v: 0, hp: 3, en: 2, safe: 2, crash: 0, dir: 1, stop: false, turn: 0 }); docked = null; visited.clear(); K.done = K.on = false; build(); ents.forEach(e => { if (e.pick == 'star' && found.has(e.name)) e.gone = true; }); trail = []; cam.x = 0; cam.y = -H * .4; emit('hud'); }); }
   const next = () => P.dir < 0 ? STOPS.findLast(s => s.y < P.y - 40) : STOPS.find(s => !visited.has(s.id) && s.y > P.y - 30);
 
   /* ---------- drawing ---------- */
@@ -283,6 +297,9 @@ const Game = (() => {
   }
   let _m; const mk2 = () => { if (!_m || _m.c.width != W || _m.c.height != H) { const c = mk(W, H); _m = { c, g: c.getContext('2d') }; } return _m; };
 
+  // a pixel target as the mouse pointer
+  function aim() { const c = mk(33, 33), g = c.getContext('2d'); for (const [col, o] of [['#1b2340', 1], ['#ffffff', 0]]) { g.fillStyle = col; for (const [x, y, w, h] of [[4, 0, 3, 1], [4, 10, 3, 1], [0, 4, 1, 3], [10, 4, 1, 3], [2, 1, 2, 1], [7, 1, 2, 1], [2, 9, 2, 1], [7, 9, 2, 1], [1, 2, 1, 2], [1, 7, 1, 2], [9, 2, 1, 2], [9, 7, 1, 2], [5, 5, 1, 1]]) g.fillRect(x * 3 - o * 2, y * 3 - o * 2, w * 3 + o * 4, h * 3 + o * 4); } cv.style.cursor = `url(${c.toDataURL()}) 16 16, crosshair`; }
+
   let last = 0, paused = false;
   function frame(t) { const dt = Math.min(.033, (t - last) / 1000 || 0); last = t; if (!paused) { sim(dt); draw(); emit('tick', P); } requestAnimationFrame(frame); }
 
@@ -290,15 +307,17 @@ const Game = (() => {
   const map = { ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right', ArrowUp: 'up', w: 'up', W: 'up', ArrowDown: 'down', s: 'down', S: 'down' };
   addEventListener('keydown', e => {
     if (mode != 'surf' || focus || paused || document.querySelector('dialog[open]') || e.metaKey || e.ctrlKey || e.altKey) return;
-    const k = map[e.key]; if (k) { keys[k] = true; e.preventDefault(); if (!e.repeat) k == 'up' ? arrow(-1) : k == 'down' ? arrow(1) : P.stop = false; }
+    const k = map[e.key]; if (k) { letGo(); keys[k] = true; e.preventDefault(); if (!e.repeat) k == 'up' ? arrow(-1) : k == 'down' ? arrow(1) : P.stop = false; }
     if (e.key == ' ' && !(e.target.closest && e.target.closest('button,a'))) { if (!e.repeat) boost(); e.preventDefault(); }
   });
   addEventListener('keyup', e => { if (map[e.key]) keys[map[e.key]] = false; }); addEventListener('blur', () => { keys.left = keys.right = keys.up = keys.down = ptr.down = false; });
   const at = e => { const r = cv.getBoundingClientRect(); ptr.x = e.clientX - r.left; ptr.y = e.clientY - r.top; };
-  cv.addEventListener('pointerdown', e => { at(e); ptr.down = true; ptr.t = time; try { cv.setPointerCapture(e.pointerId); } catch { } if (document.activeElement && document.activeElement != document.body) document.activeElement.blur(); });
-  cv.addEventListener('pointermove', at);
-  cv.addEventListener('pointerup', () => { if (ptr.down && time - ptr.t < .25 && mode == 'surf' && !focus) { const x = ptr.x / S + cam.x - W / 2, y = ptr.y / S + cam.y, s = STOPS.find(s => Math.abs(s.x - x) < 46 && y > s.y - 100 && y < s.y + 16); if (s) open(s); } ptr.down = false; });
+  const hit = () => { const x = ptr.x / S + cam.x - W / 2, y = ptr.y / S + cam.y; return STOPS.find(s => Math.abs(s.x - x) < 46 && y > s.y - 100 && y < s.y + 16); };
+  cv.addEventListener('pointerdown', e => { at(e); if (e.pointerType != 'touch') { if (e.button || mode != 'surf' || focus) return; document.activeElement?.blur(); const s = hit(); return s ? open(s) : boost(); } ptr.down = true; ptr.t = time; try { cv.setPointerCapture(e.pointerId); } catch { } if (document.activeElement && document.activeElement != document.body) document.activeElement.blur(); });
+  addEventListener('pointermove', e => { at(e); if (e.pointerType == 'touch') return; ptr.ui = !!e.target.closest?.('button,a'); if (!ptr.ui) ptr.on = true; });
+  document.documentElement.addEventListener('pointerleave', e => { if (e.pointerType != 'touch' && ptr.on) ptr.ui = true; });
+  cv.addEventListener('pointerup', () => { if (ptr.down && time - ptr.t < .25 && mode == 'surf' && !focus) { const s = hit(); if (s) open(s); } ptr.down = false; });
   cv.addEventListener('pointercancel', () => ptr.down = false);
 
-  return { P, on, visited, found, start, sail, leave, boost, flip, again, build, size, next, PPM, END, get focus() { return focus; }, get mode() { return mode; }, set paused(v) { paused = v; }, resume() { mode = 'surf'; }, open(s) { focus = s; }, step(n, dt = 1 / 60) { for (let i = 0; i < n; i++) sim(dt); draw(); emit('tick', P); }, keys, K, get ents() { return ents; }, run() { size(); addEventListener('resize', size); look = anchor(); cam.y = -H * look; requestAnimationFrame(frame); } };
+  return { P, on, visited, found, start, sail, leave, boost, flip, again, build, size, next, PPM, END, get focus() { return focus; }, get mode() { return mode; }, set paused(v) { paused = v; }, resume() { mode = 'surf'; }, open(s) { focus = s; }, step(n, dt = 1 / 60) { for (let i = 0; i < n; i++) sim(dt); draw(); emit('tick', P); }, keys, K, get ents() { return ents; }, run() { size(); aim(); addEventListener('resize', size); look = anchor(); cam.y = -H * look; requestAnimationFrame(frame); } };
 })();
